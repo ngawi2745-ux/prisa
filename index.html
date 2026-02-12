@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aplikasi Inventory</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
+
+    <style>
+        /* --- Global Styles & Variables --- */
+        :root {
+            --primary-color: #a8dadc; /* Soft Blue */
+            --secondary-color: #457b9d; /* Deeper Blue */
+            --accent-color: #f1faee;   /* Very Light Cream */
+            --danger-color: #e63946;   /* Soft Red */
+            --background-color: #f8f9fa;
+            --card-background: #ffffff;
+            --text-color: #333333;
+            --shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+            --border-radius: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* --- View Containers --- */
+        .view-container {
+            display: none;
+            width: 100%;
+            max-width: 500px;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .view-container.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- Card Component --- */
+        .card {
+            background: var(--card-background);
+            padding: 30px;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            width: 100%;
+        }
+
+        .card-header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .card-header h1 {
+            color: var(--secondary-color);
+            font-size: 2rem;
+            font-weight: 600;
+        }
+
+        .card-header p {
+            color: #6c757d;
+            margin-top: 5px;
+        }
+
+        /* --- Form Styles --- */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--secondary-color);
+            font-weight: 500;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(168, 218, 220, 0.3);
+        }
+
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: var(--secondary-color);
+        }
+
+        .btn-primary:hover {
+            background-color: #98c4c7;
+        }
+
+        .btn-danger {
+            background-color: var(--danger-color);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background-color: #d62828;
+        }
+        
+        .btn-secondary {
+            background-color: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background-color: #dee2e6;
+        }
+
+        .btn-link {
+            width: auto;
+            background: none;
+            color: var(--secondary-color);
+            font-weight: 500;
+            padding: 0;
+            text-decoration: underline;
+        }
+        .btn-link:hover {
+            background: none;
+            color: var(--primary-color);
+        }
+
+        /* --- Dashboard Specific Styles --- */
+        #dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--accent-color);
+        }
+
+        #user-name {
+            font-size: 1.1rem;
+            color: var(--secondary-color);
+            font-weight: 500;
+        }
+
+        #inventory-list {
+            list-style-type: none;
+            margin-top: 20px;
+        }
+
+        .inventory-item {
+            background: var(--accent-color);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .inventory-item-details h3 {
+            color: var(--secondary-color);
+            margin-bottom: 5px;
+        }
+
+        .inventory-item-details p {
+            font-size: 0.9rem;
+            color: #6c757d;
+        }
+
+        .inventory-item-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-small {
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            width: auto;
+        }
+
+        /* --- Alert/Message Styles --- */
+        .alert {
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #6c757d;
+        }
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+        
+        .form-toggle {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- ================== LOGIN/REGISTER VIEW ================== -->
+    <div id="auth-view" class="view-container active">
+        <div class="card">
+            <!-- Login Form -->
+            <div id="login-form-container">
+                <div class="card-header">
+                    <h1>Selamat Datang</h1>
+                    <p>Silakan login untuk melanjutkan</p>
+                </div>
+                <form id="login-form">
+                    <div id="login-error" class="alert alert-danger" style="display: none;"></div>
+                    <div class="form-group">
+                        <label for="login-email">Email</label>
+                        <input type="email" id="login-email" class="form-control" placeholder="nama@email.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" class="form-control" placeholder="Password Anda" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Masuk</button>
+                </form>
+                <div class="form-toggle">
+                    <p>Belum punya akun? <button id="show-register-btn" class="btn-link">Daftar di sini</button></p>
+                </div>
+            </div>
+
+            <!-- Register Form -->
+            <div id="register-form-container" style="display: none;">
+                <div class="card-header">
+                    <h1>Daftar Akun Baru</h1>
+                    <p>Buat akun untuk mengelola inventory</p>
+                </div>
+                <form id="register-form">
+                    <div id="register-error" class="alert alert-danger" style="display: none;"></div>
+                    <div class="form-group">
+                        <label for="register-email">Email</label>
+                        <input type="email" id="register-email" class="form-control" placeholder="nama@email.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="register-password">Password</label>
+                        <input type="password" id="register-password" class="form-control" placeholder="Minimal 6 karakter" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="register-confirm-password">Konfirmasi Password</label>
+                        <input type="password" id="register-confirm-password" class="form-control" placeholder="Ketik ulang password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Daftar</button>
+                </form>
+                <div class="form-toggle">
+                    <p>Sudah punya akun? <button id="show-login-btn" class="btn-link">Masuk di sini</button></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================== DASHBOARD VIEW ================== -->
+    <div id="dashboard-view" class="view-container">
+        <div class="card">
+            <div id="dashboard-header">
+                <div id="user-name"></div>
+                <button id="logout-btn" class="btn btn-danger btn-small">Keluar</button>
+            </div>
+
+            <h2 style="margin-bottom: 20px; color: var(--secondary-color);">Tambah Item</h2>
+            <form id="add-item-form">
+                <input type="hidden" id="item-key">
+                <div class="form-group">
+                    <label for="item-name">Nama Barang</label>
+                    <input type="text" id="item-name" class="form-control" placeholder="Contoh: Laptop ASUS" required>
+                </div>
+                <div class="form-group">
+                    <label for="item-quantity">Jumlah</label>
+                    <input type="number" id="item-quantity" class="form-control" placeholder="Contoh: 10" required>
+                </div>
+                <div class="form-group">
+                    <label for="item-description">Keterangan</label>
+                    <input type="text" id="item-description" class="form-control" placeholder="Contoh: Barang baru">
+                </div>
+                <button type="submit" class="btn btn-primary" id="submit-btn">Tambah Barang</button>
+                <button type="button" class="btn btn-secondary" id="cancel-edit-btn" style="display:none; margin-top: 10px;">Batal Edit</button>
+            </form>
+
+            <h2 style="margin: 30px 0 20px; color: var(--secondary-color);">Daftar Inventory</h2>
+            <ul id="inventory-list"></ul>
+            <div id="empty-state" class="empty-state" style="display: none;">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                </svg>
+                <p>Belum ada item inventory.</p>
+                <p>Tambahkan item pertama Anda!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Firebase Configuration ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAl8QbYyP7fiz2-uD46sYEW0gnK8OctUYk",
+            authDomain: "prisa-d1de5.firebaseapp.com",
+            databaseURL: "https://prisa-d1de5-default-rtdb.firebaseio.com/",
+            projectId: "prisa-d1de5",
+            storageBucket: "prisa-d1de5.firebasestorage.app",
+            messagingSenderId: "285138518122",
+            appId: "1:285138518122:web:a320bdb49fc80f3daa0a13",
+            measurementId: "G-LDN7H7XSHF"
+        };
+
+        // --- Initialize Firebase ---
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+
+        // --- DOM Elements ---
+        const authView = document.getElementById('auth-view');
+        const dashboardView = document.getElementById('dashboard-view');
+        const loginFormContainer = document.getElementById('login-form-container');
+        const registerFormContainer = document.getElementById('register-form-container');
+        const loginForm = document.getElementById('login-form');
+        const registerForm = document.getElementById('register-form');
+        const loginError = document.getElementById('login-error');
+        const registerError = document.getElementById('register-error');
+        const showRegisterBtn = document.getElementById('show-register-btn');
+        const showLoginBtn = document.getElementById('show-login-btn');
+        const addItemForm = document.getElementById('add-item-form');
+        const inventoryList = document.getElementById('inventory-list');
+        const emptyState = document.getElementById('empty-state');
+        const userNameSpan = document.getElementById('user-name');
+        const logoutBtn = document.getElementById('logout-btn');
+        const submitBtn = document.getElementById('submit-btn');
+        const cancelEditBtn = document.getElementById('cancel-edit-btn');
+        const itemKeyInput = document.getElementById('item-key');
+
+        // --- View Management ---
+        function showView(viewId) {
+            document.querySelectorAll('.view-container').forEach(view => {
+                view.classList.remove('active');
+            });
+            document.getElementById(viewId).classList.add('active');
+        }
+        
+        // --- Auth Form Toggle ---
+        showRegisterBtn.addEventListener('click', () => {
+            loginFormContainer.style.display = 'none';
+            registerFormContainer.style.display = 'block';
+            loginError.style.display = 'none';
+        });
+
+        showLoginBtn.addEventListener('click', () => {
+            registerFormContainer.style.display = 'none';
+            loginFormContainer.style.display = 'block';
+            registerError.style.display = 'none';
+        });
+
+        // --- Authentication ---
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                showView('dashboard-view');
+                userNameSpan.textContent = user.email;
+                loadInventory();
+            } else {
+                showView('auth-view');
+            }
+        });
+
+        // Login Handler
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            
+            auth.signInWithEmailAndPassword(email, password)
+                .catch(error => {
+                    loginError.textContent = error.message;
+                    loginError.style.display = 'block';
+                });
+        });
+
+        // Register Handler
+        registerForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('register-email').value;
+            const password = document.getElementById('register-password').value;
+            const confirmPassword = document.getElementById('register-confirm-password').value;
+            
+            if (password !== confirmPassword) {
+                registerError.textContent = 'Password dan Konfirmasi Password tidak cocok.';
+                registerError.style.display = 'block';
+                return;
+            }
+
+            auth.createUserWithEmailAndPassword(email, password)
+                .catch(error => {
+                    registerError.textContent = error.message;
+                    registerError.style.display = 'block';
+                });
+        });
+
+        logoutBtn.addEventListener('click', () => {
+            auth.signOut();
+        });
+
+        // --- CRUD Operations ---
+        function loadInventory() {
+            const userId = auth.currentUser.uid;
+            database.ref('inventory/' + userId).on('value', snapshot => {
+                inventoryList.innerHTML = '';
+                const data = snapshot.val();
+                if (data) {
+                    Object.keys(data).forEach(key => {
+                        const item = data[key];
+                        addItemToList(key, item);
+                    });
+                    emptyState.style.display = 'none';
+                } else {
+                    emptyState.style.display = 'block';
+                }
+            });
+        }
+
+        function addItemToList(key, item) {
+            const li = document.createElement('li');
+            li.className = 'inventory-item';
+            li.innerHTML = `
+                <div class="inventory-item-details">
+                    <h3>${item.name}</h3>
+                    <p>Jumlah: ${item.quantity} | Keterangan: ${item.description || '-'}</p>
+                </div>
+                <div class="inventory-item-actions">
+                    <button class="btn btn-secondary btn-small edit-btn" data-key="${key}">Edit</button>
+                    <button class="btn btn-danger btn-small delete-btn" data-key="${key}">Hapus</button>
+                </div>
+            `;
+            inventoryList.appendChild(li);
+        }
+
+        addItemForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('item-name').value;
+            const quantity = document.getElementById('item-quantity').value;
+            const description = document.getElementById('item-description').value;
+            const key = itemKeyInput.value;
+            const userId = auth.currentUser.uid;
+
+            const itemData = { name, quantity, description };
+
+            if (key) {
+                // Update existing item
+                database.ref('inventory/' + userId + '/' + key).update(itemData);
+            } else {
+                // Add new item
+                database.ref('inventory/' + userId).push(itemData);
+            }
+            
+            resetForm();
+        });
+
+        inventoryList.addEventListener('click', (e) => {
+            const userId = auth.currentUser.uid;
+            if (e.target.classList.contains('delete-btn')) {
+                const key = e.target.getAttribute('data-key');
+                if (confirm('Apakah Anda yakin ingin menghapus item ini?')) {
+                    database.ref('inventory/' + userId + '/' + key).remove();
+                }
+            }
+            if (e.target.classList.contains('edit-btn')) {
+                const key = e.target.getAttribute('data-key');
+                database.ref('inventory/' + userId + '/' + key).once('value').then(snapshot => {
+                    const item = snapshot.val();
+                    document.getElementById('item-name').value = item.name;
+                    document.getElementById('item-quantity').value = item.quantity;
+                    document.getElementById('item-description').value = item.description;
+                    itemKeyInput.value = key;
+                    submitBtn.textContent = 'Update Barang';
+                    cancelEditBtn.style.display = 'block';
+                    window.scrollTo(0, 0); // Scroll to top to see the form
+                });
+            }
+        });
+
+        cancelEditBtn.addEventListener('click', () => {
+            resetForm();
+        });
+
+        function resetForm() {
+            addItemForm.reset();
+            itemKeyInput.value = '';
+            submitBtn.textContent = 'Tambah Barang';
+            cancelEditBtn.style.display = 'none';
+        }
+
+    </script>
+</body>
+</html>
